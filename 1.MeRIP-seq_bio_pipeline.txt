@@ -61,7 +61,7 @@ T30_IP <- c(T30_A_IP,T30_B_IP,T30_C_IP)
 T30_Input <- c(T30_A_Input,T30_B_Input,T30_C_Input)
 
 #construct TxDb
-gtf = '/home/TY/database/rainbow_trout_genome_2021/complete_gff/rainbow_trout_new_longest_protein-coding_final_fixed_mRNA_allexon_start_end.gff3'
+gtf = '/home/TY/database/rainbow_trout_genome_2021/complete_gff/rainbow_trout_new_longest.gff3'
 metdiff(GENE_ANNO_GTF=gtf,
         IP_BAM = T0_IP,
         INPUT_BAM = T0_Input,
@@ -69,7 +69,7 @@ metdiff(GENE_ANNO_GTF=gtf,
         TREATED_INPUT_BAM=T30_Input,
         EXPERIMENT_NAME="MeTDiff_100_out_1.1_start_end",
         FRAGMENT_LENGTH=100,
-        OUTPUT_DIR="/home/TY/202210_MeRIP_Seq_1.1/3.differential_peaks"
+        OUTPUT_DIR="/home/MeRIP_Seq_1.1/3.differential_peaks"
        )
 
 #5. ChIPseeker for Annotation of m6A peaks
@@ -77,7 +77,7 @@ BiocManager::install("ChIPseeker")
 library(ChIPseeker)
 library(GenomicFeatures)
 library(ggsci)
-setwd("/home/TY/202210_MeRIP_Seq_1.1/7.Figures/1.peaks_annotation")
+setwd("/home/MeRIP_Seq_1.1/7.Figures/1.peaks_annotation")
 files <- getSampleFiles()
 all_peak <- readPeakFile("peaks_input_for_annotation.bed")
 diff_peak <- readPeakFile("Diff_peaks_input_for_peakannotation.bed")
