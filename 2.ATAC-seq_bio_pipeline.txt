@@ -1,0 +1,51 @@
+#1. fastp for filtering
+fastp -i T0_1_R1.fq.gz -I T0_1_R2.fq.gz --length_required 35 -o T0_1_fastp_R1.fq.gz -O T0_1_fastp_R2.fq.gz 1> T0_1.log 2>&1 
+fastp -i T0_2_R1.fq.gz -I T0_2_R2.fq.gz --length_required 35 -o T0_2_fastp_R1.fq.gz -O T0_2_fastp_R2.fq.gz 1> T0_2.log 2>&1 
+fastp -i T0_3_R1.fq.gz -I T0_3_R2.fq.gz --length_required 35 -o T0_3_fastp_R1.fq.gz -O T0_3_fastp_R2.fq.gz 1> T0_3.log 2>&1 
+fastp -i T30_1_R1.fq.gz -I T30_1_R2.fq.gz --length_required 35 -o T30_1_fastp_R1.fq.gz -O T30_1_fastp_R2.fq.gz 1> T0_1.log 2>&1 
+fastp -i T30_2_R1.fq.gz -I T30_2_R2.fq.gz --length_required 35 -o T30_2_fastp_R1.fq.gz -O T30_2_fastp_R2.fq.gz 1> T0_2.log 2>&1 
+fastp -i T30_3_R1.fq.gz -I T30_3_R2.fq.gz --length_required 35 -o T30_3_fastp_R1.fq.gz -O T30_3_fastp_R2.fq.gz 1> T0_3.log 2>&1 
+
+#2. bwa for alignment
+bwa_index=/home/TY/database/index/rainbow_trout_1.1_bwa/rainbow_trout_1.1_bwa
+clean_read_path=/home/TY/ATAC_202212_08/2.trimgalore
+alignment_path=/home/TY/ATAC_202212_08/3.alignment_bwa
+ATAC_id=ATAC.id.txt
+cat ATAC.id |while read id
+do
+
+	bwa mem -t 20 -R "@RG\tID:${id}\tSM:${id}\tLB:WGS\tPL:Illumia" $bwa_index  ${clean_read_path}/${id}_R1_val_1.fq.gz ${clean_read_path}/${id}_R2_val_2.fq.gz   | samtools sort -@ 10 -o ${alignment_path}/${id}.bam - &
+    
+done
+
+#3. samtools and sambamba for alignment filtering
+bwa_index=/home/TY/database/index/rainbow_trout_1.1_bwa/rainbow_trout_1.1_bwa
+raw_read_path=/home/TY/ATAC_202212_08/1.clean_data
+clean_read_path=/home/TY/ATAC_202212_08/2.trimgalore
+alignment_path=/home/TY/ATAC_202212_08/3.alignment_bwa
+ATAC_id=ATAC.id.txt
+
+cat ATAC.id |while read id
+do
+
+	samtools index ${alignment_path}/${id}.bam
+	sambamba markdup -r -t 10 --tmpdir "./"  ${alignment_path}/${id}.bam  ${alignment_path}/${id}.sambamba.markdup.bam
+	samtools view -h -f 2 -q 30 ${alignment_path}/${id}.sambamba.markdup.bam | samtools sort -O bam -@ 10 -o - > ${alignment_path}/${id}.sambamba.markdup.filter.last.bam
+done
+
+#4. MACS2 for peak calling
+macs3 callpeak -t T0-1.sambamba.markdup.filter.last.bam -B --keep-dup all -n T0-1 --out /home/TY/ATAC_202212_08/4.macs3_peak/T0-1 -f BAM -g 2335487453 -q 0.01 --nomodel --extsize 150
+macs3 callpeak -t T0-2.sambamba.markdup.filter.last.bam -B --keep-dup all -n T0-2 --out /home/TY/ATAC_202212_08/4.macs3_peak/T0-2 -f BAM -g 2335487453 -q 0.01 --nomodel --extsize 150
+macs3 callpeak -t T0-3.sambamba.markdup.filter.last.bam -B --keep-dup all -n T0-3 --out /home/TY/ATAC_202212_08/4.macs3_peak/T0-3 -f BAM -g 2335487453 -q 0.01 --nomodel --extsize 150
+macs3 callpeak -t T30-1.sambamba.markdup.filter.last.bam -B --keep-dup all -n T30-1 --out /home/TY/ATAC_202212_08/4.macs3_peak/T30-1 -f BAM -g 2335487453 -q 0.01 --nomodel --extsize 150
+macs3 callpeak -t T30-2.sambamba.markdup.filter.last.bam -B --keep-dup all -n T30-2 --out /home/TY/ATAC_202212_08/4.macs3_peak/T30-2 -f BAM -g 2335487453 -q 0.01 --nomodel --extsize 150
+macs3 callpeak -t T30-3.sambamba.markdup.filter.last.bam -B --keep-dup all -n T30-3 --out /home/TY/ATAC_202212_08/4.macs3_peak/T30-3 -f BAM -g 2335487453 -q 0.01 --nomodel --extsize 150
+
+#5. Intervene for detection of common peaks
+intervene venn -i T0-1_peaks.narrowPeak,T0-2_peaks.narrowPeak,T0-3_peaks.narrowPeak --names T0-1,T0-2,T0-3 --output ./T0_venn_result
+intervene venn -i T30-1_peaks.narrowPeak,T30-2_peaks.narrowPeak,T30-3_peaks.narrowPeak --names T30-1,T30-2,T30-3 --output ./T30_venn_result
+intervene venn -i T0_common,T30_common --names T0,T30 --output ./T0_30_venn_result
+
+#6. Homer for motif enrichment
+findMotifsGenome.pl T0_common.bed   GCF_013265735.2_USDA_OmykA_1.1_genomic.fna T0  -p 40
+findMotifsGenome.pl T30_common.bed  GCF_013265735.2_USDA_OmykA_1.1_genomic.fna T30 -p 40

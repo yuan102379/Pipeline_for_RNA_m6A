@@ -1,0 +1,44 @@
+###RNA-seq###
+
+#1.fastp for filtering
+raw_read_path=/home/TY/RNA_Seq/0.raw_data
+clean_read_path=/home/TY/RNA_Seq/1.clean_data_fastp
+RNA_seq_id=RNA.id
+cat RNA_seq_id|while read id
+
+do
+
+        fastp -i ${raw_read_path}/${id}_1.fq.gz -I ${raw_read_path}/${id}_2.fq.gz --length_required 35 -o ${clean_read_path}/${id}_fastp_R1.fastq.gz -O ${clean_read_path}/${id}_fastp_R2.fastq.gz 1> ${clean_read_path}/${id}.log 2>&1 &
+
+done
+
+#2.hisat2 for alignment
+hisat2_index=/home/database/index/rainbow_trout_1.1_hisat2/rainbow_trout_1.1
+clean_read_path=/home/RNA_Seq/1.clean_data_fastp
+alignment_path=/home/RNA_Seq/2.bam_fastp
+RNA_seq_id=RNA.id
+cat RNA_seq_id|while read id
+do
+
+        hisat2 --dta --summary-file ${alignment_path}/${id}.summary.file  -p 15 -x $hisat2_index -1 ${clean_read_path}/${id}_fastp_R1.fastq.gz -2 ${clean_read_path}/${id}_fastp_R2.fastq.gz -S ${alignment_path}/${id}.sam &
+                samtools sort -@ 20 -o ${alignment_path}/${id}.bam  ${alignment_path}/${id}.sam
+
+done
+
+#3.featureCounts for matrix construction
+featureCounts -T 10 -p -t exon -g gene_id  -a /home/genome_file/1.rainbow_trout.gff -o /home/RNA_Seq/4.count_matrix/FW_SW_counts.txt  /home/RNA_Seq/2.bam_fastp/*bam
+
+#4.FPKM calculation
+perl FPKM_cal.pl 
+
+#5.DESeq2 for identification of DEGs
+library(DESeq2)
+library(tidyverse)
+setwd("C://Users/RNA_seq")
+dir()
+counts_sole <- read.table("FW_SW_counts.txt",header = T)
+counts_sole <- counts_sole[,c(1,7:12)]
+info_sole <- read.csv("sample_information.csv")
+dds_sole <- DESeqDataSetFromMatrix(countData = counts_sole,colData = info_sole,design = ~treatment,tidy = TRUE)
+dd_sole<- DESeq(dds_sole)
+res_sole <- results(dd_sole, tidy=TRUE)

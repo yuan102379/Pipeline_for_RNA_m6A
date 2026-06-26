@@ -1,0 +1,101 @@
+#1.fastp for filtering
+fastp -i T0_1_R1.fq.gz -I T0_1_R2.fq.gz --length_required 35 -o T0_1_fastp_R1.fq.gz -O T0_1_fastp_R2.fq.gz 1> T0_1.log 2>&1 
+fastp -i T0_2_R1.fq.gz -I T0_2_R2.fq.gz --length_required 35 -o T0_2_fastp_R1.fq.gz -O T0_2_fastp_R2.fq.gz 1> T0_2.log 2>&1 
+fastp -i T0_3_R1.fq.gz -I T0_3_R2.fq.gz --length_required 35 -o T0_3_fastp_R1.fq.gz -O T0_3_fastp_R2.fq.gz 1> T0_3.log 2>&1 
+fastp -i T30_1_R1.fq.gz -I T30_1_R2.fq.gz --length_required 35 -o T30_1_fastp_R1.fq.gz -O T30_1_fastp_R2.fq.gz 1> T0_1.log 2>&1 
+fastp -i T30_2_R1.fq.gz -I T30_2_R2.fq.gz --length_required 35 -o T30_2_fastp_R1.fq.gz -O T30_2_fastp_R2.fq.gz 1> T0_2.log 2>&1 
+fastp -i T30_3_R1.fq.gz -I T30_3_R2.fq.gz --length_required 35 -o T30_3_fastp_R1.fq.gz -O T30_3_fastp_R2.fq.gz 1> T0_3.log 2>&1 
+
+#2.hisat2 for alignment
+hisat2_index=/home/database/index/rainbow_trout_1.1_hisat2/rainbow_trout_1.1
+hisat2 --dta --summary-file T0_1.summary.file  -p 15 -x $hisat2_index -1 T0_1_fastp_R1.fq.gz -2 T0_1_fastp_R2.fq.gz -S T0_1.sam 
+hisat2 --dta --summary-file T0_2.summary.file  -p 15 -x $hisat2_index -1 T0_2_fastp_R1.fq.gz -2 T0_2_fastp_R2.fq.gz -S T0_2.sam 
+hisat2 --dta --summary-file T0_3.summary.file  -p 15 -x $hisat2_index -1 T0_3_fastp_R1.fq.gz -2 T0_3_fastp_R2.fq.gz -S T0_3.sam 
+hisat2 --dta --summary-file T0_1.summary.file  -p 15 -x $hisat2_index -1 T0_1_fastp_R1.fq.gz -2 T0_1_fastp_R2.fq.gz -S T30_1.sam 
+hisat2 --dta --summary-file T0_2.summary.file  -p 15 -x $hisat2_index -1 T0_2_fastp_R1.fq.gz -2 T0_2_fastp_R2.fq.gz -S T30_2.sam 
+hisat2 --dta --summary-file T0_3.summary.file  -p 15 -x $hisat2_index -1 T0_3_fastp_R1.fq.gz -2 T0_3_fastp_R2.fq.gz -S T30_3.sam 
+
+
+#3. samtools & sambamba for filtering alignment
+#sam2bam
+samtools sort -@ 20 -o T0_1.bam  T0_1.sam
+samtools sort -@ 20 -o T0_2.bam  T0_2.sam
+samtools sort -@ 20 -o T0_3.bam  T0_3.sam
+samtools sort -@ 20 -o T30_1.bam  T30_1.sam
+samtools sort -@ 20 -o T30_2.bam  T30_2.sam
+samtools sort -@ 20 -o T30_3.bam  T30_3.sam
+
+#markdup remove
+sambamba markdup -r -t 10 --tmpdir "./"  T0_1.bam   T0_1.sambamb
+sambamba markdup -r -t 10 --tmpdir "./"  T0_2.bam   T0_2.sambamb
+sambamba markdup -r -t 10 --tmpdir "./"  T0_3.bam   T0_3.sambamb
+sambamba markdup -r -t 10 --tmpdir "./"  T30_1.bam  T30_1.sambamb
+sambamba markdup -r -t 10 --tmpdir "./"  T30_2.bam  T30_2.sambamb
+sambamba markdup -r -t 10 --tmpdir "./"  T30_3.bam  T30_3.sambamb
+
+
+samtools view -h -f 2 -q 30 T0_1.sambamb.markdup.bam | samtools sort -O bam -@ 10   -o - > T0_1.sambamba.markdup.filter.last.bam
+samtools view -h -f 2 -q 30 T0_2.sambamb.markdup.bam | samtools sort -O bam -@ 10   -o - > T0_2.sambamba.markdup.filter.last.bam
+samtools view -h -f 2 -q 30 T0_3.sambamb.markdup.bam | samtools sort -O bam -@ 10   -o - > T0_3.sambamba.markdup.filter.last.bam
+samtools view -h -f 2 -q 30 T30_1.sambamb.markdup.bam | samtools sort -O bam -@ 10   -o - > T30_1.sambamba.markdup.filter.last.bam
+samtools view -h -f 2 -q 30 T30_2.sambamb.markdup.bam | samtools sort -O bam -@ 10   -o - > T30_2.sambamba.markdup.filter.last.bam
+samtools view -h -f 2 -q 30 T30_3.sambamb.markdup.bam | samtools sort -O bam -@ 10   -o - > T30_3.sambamba.markdup.filter.last.bam
+
+#4.MeTdiff R package for the identification of different m6A peaks
+T0_A_IP <- 'T0_A_IP.sambamba.markdup.bam'
+T0_A_Input <- 'T0_A_input.sambamba.markdup.bam'
+T0_B_IP <- 'T0_B_IP.sambamba.markdup.bam'
+T0_B_Input <- 'T0_B_input.sambamba.markdup.bam'
+T0_C_IP <- 'T0_C_IP.sambamba.markdup.bam'
+T0_C_Input <- 'T0_C_input.sambamba.markdup.bam'
+T30_A_IP <- 'T30_A_IP.sambamba.markdup.bam'
+T30_A_Input <- 'T30_A_input.sambamba.markdup.bam'
+T30_B_IP <- 'T30_B_IP.sambamba.markdup.bam'
+T30_B_Input <- 'T30_B_input.sambamba.markdup.bam'
+T30_C_IP <- 'T30_C_IP.sambamba.markdup.bam'
+T30_C_Input <- 'T30_C_input.sambamba.markdup.bam'
+
+T0_IP <- c(T0_A_IP,T0_B_IP,T0_C_IP)
+T0_Input <- c(T0_A_Input,T0_B_Input,T0_C_Input)
+T30_IP <- c(T30_A_IP,T30_B_IP,T30_C_IP)
+T30_Input <- c(T30_A_Input,T30_B_Input,T30_C_Input)
+
+#construct TxDb
+gtf = '/home/TY/database/rainbow_trout_genome_2021/complete_gff/rainbow_trout_new_longest_protein-coding_final_fixed_mRNA_allexon_start_end.gff3'
+metdiff(GENE_ANNO_GTF=gtf,
+        IP_BAM = T0_IP,
+        INPUT_BAM = T0_Input,
+        TREATED_IP_BAM = T30_IP,
+        TREATED_INPUT_BAM=T30_Input,
+        EXPERIMENT_NAME="MeTDiff_100_out_1.1_start_end",
+        FRAGMENT_LENGTH=100,
+        OUTPUT_DIR="/home/TY/202210_MeRIP_Seq_1.1/3.differential_peaks"
+       )
+
+#5. ChIPseeker for Annotation of m6A peaks
+BiocManager::install("ChIPseeker")
+library(ChIPseeker)
+library(GenomicFeatures)
+library(ggsci)
+setwd("/home/TY/202210_MeRIP_Seq_1.1/7.Figures/1.peaks_annotation")
+files <- getSampleFiles()
+all_peak <- readPeakFile("peaks_input_for_annotation.bed")
+diff_peak <- readPeakFile("Diff_peaks_input_for_peakannotation.bed")
+txdb_rainbow <- makeTxDbFromGFF("./GCF_013265735.2_USDA_OmykA_1.1_genomic.gff")
+peakAnno_all <- annotatePeak(all_peak, tssRegion=c(-3000,3000), TxDb=txdb_rainbow,flankDistance=5000)
+peakAnno_diff <- annotatePeak(diff_peak, tssRegion=c(-3000,3000), TxDb=txdb_rainbow,flankDistance=5000)
+
+#6. HOMER for motif enrichment analysis
+# generate shuffle peaks
+bedtools shuffle -i all_m6A_peaks.bed -g GCF_013265735.2_USDA_OmykA_1.1_rna.fna >all_m6A_peaks_shuffle.bed
+bedtools shuffle -i diff_m6A_peaks.bed -g GCF_013265735.2_USDA_OmykA_1.1_rna.fna >diff_m6A_peaks_shuffle.bed
+
+# extract sequences
+bedtools getfasta -fi GCF_013265735.2_USDA_OmykA_1.1_rna.fna -bed all_m6A_peaks.bed -fo all_m6A_peaks.fasta
+bedtools getfasta -fi GCF_013265735.2_USDA_OmykA_1.1_rna.fna -bed diff_m6A_peaks.bed -fo diff_m6A_peaks.fasta
+bedtools getfasta -fi GCF_013265735.2_USDA_OmykA_1.1_rna.fna -bed all_m6A_peaks_shuffle.bed -fo all_m6A_peaks.shuffle.fasta
+bedtools getfasta -fi GCF_013265735.2_USDA_OmykA_1.1_rna.fna -bed diff_m6A_peaks_shuffle.bed -fo diff_m6A_peaks.shuffle.fasta
+
+#Motif enrichment
+findMotifs.pl all_m6A_peaks.fasta fasta ./all_m6A_peaks -fasta  all_m6A_peaks.shuffle.fasta -rna -p 10 -len 7
+findMotifs.pl diff_m6A_peaks.fasta fasta ./diff_m6A_peaks -fasta  diff_m6A_peaks.shuffle.fasta -rna -p 10 -len 7
